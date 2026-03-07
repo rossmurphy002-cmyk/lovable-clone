@@ -1,1 +1,494 @@
-test123
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BuildShip â Build any app with AI in seconds</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        brand: { 50:'#faf5ff',100:'#f3e8ff',200:'#e9d5ff',300:'#d8b4fe',400:'#c084fc',500:'#a855f7',600:'#9333ea',700:'#7e22ce',800:'#6b21a8',900:'#581c87' },
+        surface: { 50:'#fafafa',100:'#f4f4f5',200:'#e4e4e7',700:'#27272a',800:'#18181b',850:'#141416',900:'#09090b' }
+      },
+      fontFamily: { sans: ['Inter','system-ui','sans-serif'], mono: ['JetBrains Mono','Fira Code','monospace'] }
+    }
+  }
+}
+</script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: #09090b; color: #fafafa; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 10px; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+  .animate-in { animation: fadeIn 0.4s ease-out; }
+  .spinner { animation: spin 0.8s linear infinite; }
+  .pulse-dot { animation: pulse 1.4s ease-in-out infinite; }
+  .code-area { font-family: 'JetBrains Mono', monospace; tab-size: 2; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module">
+const { useState, useRef, useEffect, useCallback, useMemo } = React;
+
+// âââ Icons (inline SVGs) âââ
+const Icon = ({ d, size = 18, className = "" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d={d}/></svg>
+);
+const Icons = {
+  sparkles: (p) => <svg {...{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round",...p}}><path d="M12 3l1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5z"/><path d="M18 2l.5 2 2 .5-2 .5-.5 2-.5-2-2-.5 2-.5z"/></svg>,
+  send: (p) => <Icon d="M22 2L11 13M22 2l-7 20-4-9-9-4z" {...p}/>,
+  monitor: (p) => <Icon d="M20 3H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V5a2 2 0 00-2-2zM8 21h8M12 17v4" {...p}/>,
+  phone: (p) => <Icon d="M17 2H7a2 2 0 00-2 2v16a2 2 0 002 2h10a2 2 0 002-2V4a2 2 0 00-2-2zM12 18h.01" {...p}/>,
+  tablet: (p) => <Icon d="M18 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V4a2 2 0 00-2-2zM12 18h.01" {...p}/>,
+  code: (p) => <Icon d="M16 18l6-6-6-6M8 6l-6 6 6 6" {...p}/>,
+  eye: (p) => <Icon d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" {...p}/>,
+  copy: (p) => <svg {...{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round",...p}}><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>,
+  download: (p) => <Icon d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" {...p}/>,
+  settings: (p) => <svg {...{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round",...p}}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>,
+  chat: (p) => <Icon d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" {...p}/>,
+  folder: (p) => <svg {...{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round",...p}}><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>,
+  file: (p) => <svg {...{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round",...p}}><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>,
+  refresh: (p) => <Icon d="M23 4v6h-6M1 20v-6h6" {...p}/>,
+  external: (p) => <Icon d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" {...p}/>,
+  arrowRight: (p) => <Icon d="M5 12h14M12 5l7 7-7 7" {...p}/>,
+  chevronLeft: (p) => <Icon d="M15 18l-6-6 6-6" {...p}/>,
+  wand: (p) => <svg {...{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round",...p}}><path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8L19 13M17.8 6.2L19 5M12.2 11.8L11 13M12.2 6.2L11 5M15 9a2 2 0 11-4 0 2 2 0 014 0z"/><path d="M2 22l10-10"/></svg>,
+  zap: (p) => <Icon d="M13 2L3 14h9l-1 8 10-12h-9l1-8" {...p}/>,
+  user: (p) => <Icon d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 3a4 4 0 100 8 4 4 0 000-8z" {...p}/>,
+  globe: (p) => <svg {...{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round",...p}}><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>,
+  layers: (p) => <svg {...{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round",...p}}><polygon points="12,2 2,7 12,12 22,7"/><polyline points="2,17 12,22 22,17"/><polyline points="2,12 12,17 22,12"/></svg>,
+  x: (p) => <Icon d="M18 6L6 18M6 6l12 12" {...p}/>,
+  check: (p) => <Icon d="M20 6L9 17l-5-5" {...p}/>,
+  eyeOff: (p) => <svg {...{width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round",...p}}><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>,
+};
+
+// âââ AI Providers âââ
+const PROVIDERS = {
+  gemini: { name: "Google Gemini", models: [{ id: "gemini-2.0-flash", name: "Gemini 2.0 Flash (Fast)" }, { id: "gemini-1.5-pro", name: "Gemini 1.5 Pro (Best)" }], default: "gemini-2.0-flash", keyUrl: "https://aistudio.google.com/apikey", free: "Free: 15 req/min, 1M tokens/day" },
+  openai: { name: "OpenAI", models: [{ id: "gpt-4o", name: "GPT-4o (Best)" }, { id: "gpt-4o-mini", name: "GPT-4o Mini (Fast)" }], default: "gpt-4o-mini", keyUrl: "https://platform.openai.com/api-keys" },
+  anthropic: { name: "Anthropic Claude", models: [{ id: "claude-sonnet-4-5-20250929", name: "Claude Sonnet 4.5" }, { id: "claude-haiku-4-5-20251001", name: "Claude Haiku 4.5 (Fast)" }], default: "claude-sonnet-4-5-20250929", keyUrl: "https://console.anthropic.com/" }
+};
+
+const SYSTEM_PROMPT = `You are an expert full-stack developer. Generate complete, beautiful, production-quality web applications.
+
+RULES:
+1. Return a COMPLETE working app as a single index.html file.
+2. Include ALL dependencies via CDN (React, Tailwind, etc.)
+3. Beautiful, modern, responsive UI with gradients, shadows, animations.
+4. Include realistic sample data. Never leave placeholders.
+5. Make it fully interactive.
+
+RESPONSE FORMAT - return ONLY JSON (no markdown fences):
+{"files":[{"path":"index.html","content":"<!DOCTYPE html>...","language":"html"}],"explanation":"Brief description"}`;
+
+const ITERATION_PROMPT = (files) => `You are modifying an existing app. Current files:
+${files.map(f => `--- ${f.path} ---\n${f.content}`).join('\n\n')}
+
+Apply changes while keeping existing functionality. Return COMPLETE updated files.
+RESPONSE FORMAT - return ONLY JSON (no markdown fences):
+{"files":[{"path":"index.html","content":"<!DOCTYPE html>... COMPLETE content","language":"html"}],"explanation":"Brief description of changes"}`;
+
+// âââ API Callers âââ
+async function callGemini(apiKey, model, system, prompt) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const res = await fetch(url, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], systemInstruction: { parts: [{ text: system }] }, generationConfig: { temperature: 0.7, maxOutputTokens: 32000, responseMimeType: "application/json" } })
+  });
+  if (!res.ok) throw new Error(`Gemini error ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+}
+
+async function callOpenAI(apiKey, model, system, prompt) {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({ model, messages: [{ role: "system", content: system }, { role: "user", content: prompt }], temperature: 0.7, max_tokens: 16000, response_format: { type: "json_object" } })
+  });
+  if (!res.ok) throw new Error(`OpenAI error ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || "";
+}
+
+async function callAnthropic(apiKey, model, system, prompt) {
+  // Note: Anthropic API doesn't support CORS from browser. Use a proxy or server.
+  throw new Error("Anthropic API doesn't support browser calls (CORS). Use Gemini (free!) or OpenAI instead, or deploy with a backend.");
+}
+
+function parseResponse(raw) {
+  let cleaned = raw.trim().replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
+  try {
+    const parsed = JSON.parse(cleaned);
+    return { files: parsed.files || [], explanation: parsed.explanation || "Done!" };
+  } catch {
+    const match = raw.match(/<!DOCTYPE html>[\s\S]*<\/html>/i);
+    if (match) return { files: [{ path: "index.html", content: match[0], language: "html" }], explanation: "Generated!" };
+    throw new Error("Failed to parse AI response. Try again.");
+  }
+}
+
+async function generateApp(prompt, config, existingFiles) {
+  const { provider, apiKey, model } = config;
+  if (!apiKey) throw new Error(`Add your ${PROVIDERS[provider].name} API key in Settings first.`);
+  const prov = PROVIDERS[provider];
+  const mdl = model || prov.default;
+  const isIteration = existingFiles?.length > 0;
+  const sys = isIteration ? ITERATION_PROMPT(existingFiles) : SYSTEM_PROMPT;
+  let raw;
+  if (provider === 'gemini') raw = await callGemini(apiKey, mdl, sys, prompt);
+  else if (provider === 'openai') raw = await callOpenAI(apiKey, mdl, sys, prompt);
+  else raw = await callAnthropic(apiKey, mdl, sys, prompt);
+  return parseResponse(raw);
+}
+
+// âââ Components âââ
+function Button({ children, variant = "ghost", size = "md", className = "", ...props }) {
+  const base = "inline-flex items-center justify-center font-medium rounded-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed gap-1.5 shrink-0";
+  const v = { primary: "bg-brand-500 hover:bg-brand-600 text-white", secondary: "bg-surface-800 hover:bg-surface-700 text-white border border-surface-700", ghost: "hover:bg-white/5 text-zinc-400 hover:text-white", danger: "bg-red-500/10 text-red-400" };
+  const s = { sm: "px-2.5 py-1 text-xs", md: "px-3.5 py-1.5 text-sm", lg: "px-5 py-2.5 text-base", icon: "w-8 h-8 p-0" };
+  return <button className={`${base} ${v[variant]||v.ghost} ${s[size]||s.md} ${className}`} {...props}>{children}</button>;
+}
+
+// âââ Landing Page âââ
+function LandingPage({ onStart }) {
+  const [prompt, setPrompt] = useState("");
+  const examples = ["A beautiful dashboard with sales charts","A Kanban board like Trello","A recipe app with search and filters","A modern portfolio with dark mode","A real-time chat interface","A weather app with animations","An e-commerce product page","A Pomodoro timer app"];
+  const submit = (t) => { const q = (t || prompt).trim(); if (q) onStart(q); };
+  return (
+    <div className="min-h-screen bg-surface-900 text-white overflow-hidden relative">
+      <div className="fixed inset-0"><div className="absolute top-0 left-1/4 w-96 h-96 bg-brand-500/10 rounded-full blur-3xl"/><div className="absolute bottom-0 right-1/4 w-96 h-96 bg-brand-700/10 rounded-full blur-3xl"/></div>
+      <nav className="relative z-10 flex items-center justify-between px-6 py-4 max-w-7xl mx-auto">
+        <div className="flex items-center gap-2"><div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center"><Icons.sparkles width={16} height={16} className="text-white"/></div><span className="text-xl font-bold">BuildShip</span></div>
+        <Button variant="primary" size="md" onClick={() => onStart("")}>Open Builder</Button>
+      </nav>
+      <main className="relative z-10 max-w-5xl mx-auto px-6 pt-16 pb-28">
+        <div className="text-center mb-10 animate-in">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/10 border border-brand-500/20 text-brand-300 text-sm mb-5"><Icons.zap width={14} height={14}/>AI-Powered App Builder</div>
+          <h1 className="text-5xl md:text-7xl font-bold mb-5 leading-tight">Build any app with<br/><span className="bg-gradient-to-r from-brand-400 via-brand-500 to-brand-600 bg-clip-text text-transparent">AI in seconds</span></h1>
+          <p className="text-lg text-zinc-400 max-w-2xl mx-auto mb-8">Describe what you want to build, and watch it come to life. Beautiful UIs and production-ready code â all from a simple conversation.</p>
+        </div>
+        <div className="max-w-3xl mx-auto mb-14 animate-in">
+          <div className="relative group">
+            <div className="absolute -inset-1 bg-gradient-to-r from-brand-500 to-brand-700 rounded-2xl blur-lg opacity-25 group-hover:opacity-40 transition-opacity"/>
+            <div className="relative bg-surface-850 rounded-2xl border border-surface-700 p-2 flex items-center gap-2">
+              <textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }}} placeholder="Describe the app you want to build..." className="flex-1 bg-transparent text-white placeholder-zinc-500 text-lg px-4 py-3 resize-none outline-none" rows={1}/>
+              <button onClick={() => submit()} disabled={!prompt.trim()} className="shrink-0 px-6 py-3 rounded-xl bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-400 hover:to-brand-500 disabled:opacity-30 text-white font-medium flex items-center gap-2 transition-all">Build <Icons.arrowRight width={16} height={16}/></button>
+            </div>
+          </div>
+        </div>
+        <div className="max-w-4xl mx-auto mb-20">
+          <p className="text-center text-zinc-500 text-sm mb-3">Try an example</p>
+          <div className="flex flex-wrap justify-center gap-2">{examples.map((e, i) => <button key={i} onClick={() => submit(e)} className="px-3 py-1.5 text-sm rounded-full bg-surface-800/50 border border-surface-700 text-zinc-400 hover:border-brand-500/40 hover:text-brand-300 transition-all">{e}</button>)}</div>
+        </div>
+        <div className="grid md:grid-cols-3 gap-5 max-w-4xl mx-auto">
+          {[{icon: Icons.wand, t:"AI Generation", d:"Describe any app and it materializes instantly."},{icon: Icons.eye, t:"Live Preview", d:"See your app running in real-time as you iterate."},{icon: Icons.code, t:"Code Editor", d:"View and edit generated code with syntax highlighting."},{icon: Icons.layers, t:"Iterative Building", d:"Chat to refine. 'Add dark mode' and it updates."},{icon: Icons.download, t:"Export & Deploy", d:"Download your project as a ZIP. Production-ready."},{icon: Icons.globe, t:"Multi-Provider AI", d:"Gemini (free!), OpenAI, Anthropic. Bring your key."}].map((f, i) => (
+            <div key={i} className="p-5 rounded-2xl bg-surface-800/50 border border-surface-700 hover:border-brand-500/30 transition-colors group">
+              <div className="w-10 h-10 rounded-xl bg-brand-500/10 flex items-center justify-center mb-3 group-hover:bg-brand-500/20 transition-colors"><f.icon width={20} height={20} className="text-brand-400"/></div>
+              <h3 className="font-semibold mb-1 text-sm">{f.t}</h3><p className="text-xs text-zinc-500">{f.d}</p>
+            </div>
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// âââ Settings Panel âââ
+function SettingsPanel({ config, setConfig }) {
+  const [showKey, setShowKey] = useState(false);
+  const prov = PROVIDERS[config.provider];
+  return (
+    <div className="p-4 space-y-5">
+      <div>
+        <h3 className="text-sm font-semibold text-white mb-2">AI Provider</h3>
+        <div className="space-y-1.5">
+          {Object.entries(PROVIDERS).map(([id, p]) => (
+            <button key={id} onClick={() => setConfig(c => ({...c, provider: id, model: p.default}))} className={`w-full flex items-center justify-between p-2.5 rounded-lg border text-left transition-all ${config.provider === id ? 'bg-brand-500/10 border-brand-500/40' : 'bg-surface-800/50 border-surface-700 hover:border-zinc-600'}`}>
+              <div><div className="text-sm font-medium">{p.name}</div>{p.free && <div className="text-[10px] text-green-400 mt-0.5 flex items-center gap-1"><Icons.zap width={10} height={10}/>{p.free}</div>}</div>
+              <div className={`w-3.5 h-3.5 rounded-full border-2 ${config.provider === id ? 'border-brand-500 bg-brand-500' : 'border-surface-700'}`}/>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <label className="text-xs text-zinc-500 mb-1 block">Model</label>
+        <select value={config.model || prov.default} onChange={e => setConfig(c => ({...c, model: e.target.value}))} className="w-full bg-surface-800 border border-surface-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-brand-500/50">
+          {prov.models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="text-xs text-zinc-500 mb-1 block">API Key</label>
+        <div className="relative">
+          <input type={showKey ? "text" : "password"} value={config.apiKey} onChange={e => setConfig(c => ({...c, apiKey: e.target.value}))} placeholder={`Enter ${prov.name} API key`} className="w-full bg-surface-800 border border-surface-700 rounded-lg px-3 py-2 pr-9 text-sm text-white placeholder-zinc-600 outline-none focus:border-brand-500/50"/>
+          <button onClick={() => setShowKey(!showKey)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300">{showKey ? <Icons.eyeOff width={14} height={14}/> : <Icons.eye width={14} height={14}/>}</button>
+        </div>
+        <a href={prov.keyUrl} target="_blank" className="text-[10px] text-brand-400 hover:text-brand-300 mt-1 inline-flex items-center gap-1">Get a {prov.name} API key <Icons.external width={10} height={10}/></a>
+      </div>
+      <p className="text-[10px] text-zinc-600 pt-2 border-t border-surface-700">Your key stays in your browser. Never touches any server. Google Gemini has a free tier.</p>
+    </div>
+  );
+}
+
+// âââ File Explorer âââ
+function FileExplorer({ files, activeFile, setActiveFile, setView }) {
+  if (!files?.length) return <div className="p-4 text-center text-zinc-600 text-xs"><Icons.folder width={28} height={28} className="mx-auto mb-2 opacity-40"/>No files yet</div>;
+  return (
+    <div className="py-2">
+      <div className="px-3 pb-2 mb-1 border-b border-surface-700"><h3 className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">Files</h3></div>
+      {files.map(f => (
+        <button key={f.path} onClick={() => { setActiveFile(f.path); setView('code'); }} className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${activeFile === f.path ? 'bg-brand-500/10 text-brand-300' : 'text-zinc-400 hover:bg-white/5'}`}>
+          <Icons.file width={14} height={14} className={f.path.endsWith('.html') ? 'text-orange-400' : f.path.endsWith('.css') ? 'text-blue-400' : 'text-zinc-500'}/>
+          <span className="font-mono truncate">{f.path}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// âââ Code Editor âââ
+function CodeEditor({ files, activeFile, onUpdateFile }) {
+  const file = files?.find(f => f.path === activeFile);
+  const [copied, setCopied] = useState(false);
+  const textareaRef = useRef(null);
+  const handleCopy = () => { if (file) { navigator.clipboard.writeText(file.content); setCopied(true); setTimeout(() => setCopied(false), 2000); }};
+  const handleKeyDown = (e) => {
+    if (e.key === 'Tab') { e.preventDefault(); const ta = e.target; const start = ta.selectionStart; const end = ta.selectionEnd; const val = ta.value; ta.value = val.substring(0, start) + '  ' + val.substring(end); ta.selectionStart = ta.selectionEnd = start + 2; onUpdateFile(activeFile, ta.value); }
+  };
+  if (!file) return <div className="h-full flex items-center justify-center text-zinc-600 text-sm">Select a file to view code</div>;
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-surface-700 bg-surface-850">
+        <span className="text-xs font-mono text-brand-300">{file.path}</span>
+        <Button size="sm" onClick={handleCopy}>{copied ? <><Icons.check width={12} height={12}/>Copied</> : <><Icons.copy width={12} height={12}/>Copy</>}</Button>
+      </div>
+      <div className="flex-1 overflow-auto bg-surface-900">
+        <textarea ref={textareaRef} value={file.content} onChange={e => onUpdateFile(activeFile, e.target.value)} onKeyDown={handleKeyDown} className="code-area w-full h-full bg-transparent text-zinc-300 text-[13px] leading-relaxed p-4 outline-none resize-none" spellCheck={false}/>
+      </div>
+    </div>
+  );
+}
+
+// âââ Preview Panel âââ
+function PreviewPanel({ html }) {
+  const [device, setDevice] = useState('desktop');
+  const [key, setKey] = useState(0);
+  const widths = { desktop: '100%', tablet: '768px', mobile: '375px' };
+  const openExternal = () => { const b = new Blob([html], { type: 'text/html' }); window.open(URL.createObjectURL(b), '_blank'); };
+  if (!html) return (
+    <div className="h-full flex items-center justify-center"><div className="text-center"><div className="w-20 h-20 rounded-2xl bg-surface-800 flex items-center justify-center mx-auto mb-4"><Icons.monitor width={36} height={36} className="text-zinc-700"/></div><h3 className="text-zinc-500 font-medium mb-1">No preview yet</h3><p className="text-zinc-600 text-sm max-w-xs">Describe an app in the chat and your preview will appear here.</p></div></div>
+  );
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-surface-700 bg-surface-850 shrink-0">
+        <div className="flex items-center gap-1">
+          <span className="text-xs text-zinc-500 mr-2">Preview</span>
+          {[['desktop',Icons.monitor],['tablet',Icons.tablet],['mobile',Icons.phone]].map(([m,I]) => <Button key={m} variant={device===m?"secondary":"ghost"} size="icon" onClick={() => setDevice(m)} className="w-7 h-7"><I width={14} height={14}/></Button>)}
+        </div>
+        <div className="flex items-center gap-1">
+          <Button size="icon" onClick={() => setKey(k=>k+1)} className="w-7 h-7"><Icons.refresh width={14} height={14}/></Button>
+          <Button size="icon" onClick={openExternal} className="w-7 h-7"><Icons.external width={14} height={14}/></Button>
+        </div>
+      </div>
+      <div className="flex-1 bg-surface-900 flex items-center justify-center overflow-auto p-3">
+        <div className="bg-white rounded-lg shadow-2xl overflow-hidden transition-all duration-300 h-full" style={{ width: widths[device], maxWidth: '100%' }}>
+          <iframe key={key} srcDoc={html} className="w-full h-full border-0" sandbox="allow-scripts allow-modals allow-forms allow-popups allow-same-origin" title="Preview"/>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// âââ Chat Panel âââ
+function ChatPanel({ messages, isGenerating, onSend, files }) {
+  const [input, setInput] = useState("");
+  const endRef = useRef(null);
+  const taRef = useRef(null);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+  useEffect(() => { if (taRef.current) { taRef.current.style.height = 'auto'; taRef.current.style.height = Math.min(taRef.current.scrollHeight, 140) + 'px'; }}, [input]);
+  const send = (t) => { const q = (t || input).trim(); if (!q || isGenerating) return; setInput(""); onSend(q); };
+  const suggestions = ["Add a dark/light mode toggle","Make it responsive for mobile","Add smooth animations","Add a search feature","Improve the color scheme","Add form validation"];
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        {messages.length === 0 && (
+          <div className="flex flex-col items-center justify-center h-full text-center px-3">
+            <div className="w-12 h-12 rounded-2xl bg-brand-500/10 flex items-center justify-center mb-3"><Icons.wand width={24} height={24} className="text-brand-400"/></div>
+            <h3 className="text-base font-semibold mb-1">What do you want to build?</h3>
+            <p className="text-xs text-zinc-500 mb-4 max-w-[260px]">Describe any app and I'll generate it with live preview.</p>
+            <div className="flex flex-wrap gap-1.5 justify-center">{suggestions.slice(0,4).map((s,i) => <button key={i} onClick={() => send(s)} className="px-2.5 py-1 text-[11px] rounded-full bg-surface-800 border border-surface-700 text-zinc-400 hover:border-brand-500/40 hover:text-brand-300 transition-all">{s}</button>)}</div>
+          </div>
+        )}
+        {messages.map((msg, i) => (
+          <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-in`}>
+            <div className={`flex gap-2 max-w-[90%] ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+              <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${msg.role === 'user' ? 'bg-brand-500' : 'bg-surface-700'}`}>
+                {msg.role === 'user' ? <Icons.user width={12} height={12} className="text-white"/> : <Icons.sparkles width={12} height={12} className="text-brand-400"/>}
+              </div>
+              <div className={`rounded-2xl px-3.5 py-2.5 text-sm ${msg.role === 'user' ? 'bg-brand-500 text-white rounded-br-md' : 'bg-surface-800 text-zinc-200 rounded-bl-md'}`}>
+                {msg.content === '...' ? (
+                  <div className="flex items-center gap-2 text-zinc-400"><div className="w-4 h-4 border-2 border-brand-400 border-t-transparent rounded-full spinner"/>Generating your app...</div>
+                ) : (
+                  <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+        <div ref={endRef}/>
+      </div>
+      {messages.length > 0 && !isGenerating && files?.length > 0 && (
+        <div className="px-3 pb-1.5 flex flex-wrap gap-1">{suggestions.map((s,i) => <button key={i} onClick={() => send(s)} className="px-2 py-0.5 text-[10px] rounded-full bg-surface-800 border border-surface-700 text-zinc-500 hover:border-brand-500/40 hover:text-brand-300 transition-all">{s}</button>)}</div>
+      )}
+      <div className="p-2.5 border-t border-surface-700">
+        <div className="flex items-end gap-1.5 bg-surface-800 rounded-xl border border-surface-700 focus-within:border-brand-500/40 p-1.5 transition-colors">
+          <textarea ref={taRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }}} placeholder={messages.length === 0 ? "Describe the app you want to build..." : "Describe changes..."} className="flex-1 bg-transparent text-white text-sm placeholder-zinc-600 resize-none outline-none py-1.5 px-2 min-h-[32px] max-h-[120px]" rows={1} disabled={isGenerating}/>
+          <Button variant="primary" size="icon" onClick={() => send()} disabled={!input.trim() || isGenerating} className="w-8 h-8">
+            {isGenerating ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full spinner"/> : <Icons.send width={14} height={14}/>}
+          </Button>
+        </div>
+        <p className="text-[9px] text-zinc-600 text-center mt-1">Enter to send Â· Shift+Enter for new line</p>
+      </div>
+    </div>
+  );
+}
+
+// âââ Builder Page âââ
+function BuilderPage({ initialPrompt, onBack }) {
+  const [messages, setMessages] = useState([]);
+  const [files, setFiles] = useState([]);
+  const [previewHtml, setPreviewHtml] = useState("");
+  const [activeFile, setActiveFile] = useState(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [mainView, setMainView] = useState("preview");
+  const [sidebar, setSidebar] = useState("chat");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [config, setConfig] = useState({ provider: "gemini", apiKey: "", model: "gemini-2.0-flash" });
+
+  const handleSend = useCallback(async (prompt) => {
+    setMessages(m => [...m, { role: 'user', content: prompt }, { role: 'assistant', content: '...' }]);
+    setIsGenerating(true);
+    try {
+      const result = await generateApp(prompt, config, files.length > 0 ? files : undefined);
+      setMessages(m => { const msgs = [...m]; msgs[msgs.length - 1] = { role: 'assistant', content: result.explanation }; return msgs; });
+      setFiles(result.files);
+      const html = result.files.find(f => f.path === 'index.html' || f.path.endsWith('.html'));
+      if (html) setPreviewHtml(html.content);
+      if (result.files.length) setActiveFile(result.files[0].path);
+    } catch (err) {
+      setMessages(m => { const msgs = [...m]; msgs[msgs.length - 1] = { role: 'assistant', content: `Error: ${err.message}` }; return msgs; });
+    } finally { setIsGenerating(false); }
+  }, [config, files]);
+
+  useEffect(() => {
+    if (initialPrompt) {
+      if (!config.apiKey) {
+        setSidebar('settings');
+        setSidebarOpen(true);
+        setMessages([{ role: 'assistant', content: `Welcome! Add your API key in Settings first (Gemini is free). Then I'll build: "${initialPrompt}"` }]);
+      } else {
+        handleSend(initialPrompt);
+      }
+    }
+  }, []);
+
+  const handleUpdateFile = (path, content) => {
+    setFiles(fs => fs.map(f => f.path === path ? {...f, content} : f));
+    if (path.endsWith('.html')) setPreviewHtml(content);
+  };
+
+  const handleExport = async () => {
+    if (!files.length) return;
+    // Create a simple zip-like download (single HTML file)
+    const html = files.find(f => f.path === 'index.html');
+    if (html) {
+      const blob = new Blob([html.content], { type: 'text/html' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'app.html'; a.click();
+    }
+  };
+
+  const tabs = [['chat', Icons.chat], ['files', Icons.folder], ['settings', Icons.settings]];
+
+  return (
+    <div className="h-screen flex flex-col bg-surface-900 text-white overflow-hidden">
+      {/* Top bar */}
+      <header className="h-11 border-b border-surface-700 flex items-center justify-between px-3 bg-surface-850 shrink-0">
+        <div className="flex items-center gap-2">
+          <button onClick={onBack} className="text-zinc-500 hover:text-white transition-colors"><Icons.chevronLeft width={16} height={16}/></button>
+          <div className="w-6 h-6 rounded-md bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center"><Icons.sparkles width={12} height={12} className="text-white"/></div>
+          <span className="text-sm font-semibold">BuildShip</span>
+          <span className="text-zinc-600 text-sm">/</span>
+          <span className="text-sm text-zinc-400">My App</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="flex bg-surface-800 rounded-lg p-0.5 mr-2">
+            <Button variant={mainView === 'preview' ? 'secondary' : 'ghost'} size="sm" onClick={() => setMainView('preview')}><Icons.eye width={14} height={14}/>Preview</Button>
+            <Button variant={mainView === 'code' ? 'secondary' : 'ghost'} size="sm" onClick={() => setMainView('code')}><Icons.code width={14} height={14}/>Code</Button>
+          </div>
+          <Button size="sm" onClick={handleExport} disabled={!files.length}><Icons.download width={14} height={14}/>Export</Button>
+        </div>
+      </header>
+
+      <div className="flex-1 flex overflow-hidden">
+        {/* Sidebar icons */}
+        <div className="w-11 border-r border-surface-700 bg-surface-850 flex flex-col items-center py-2 gap-1 shrink-0">
+          {tabs.map(([id, I]) => (
+            <button key={id} onClick={() => { if (sidebar === id && sidebarOpen) setSidebarOpen(false); else { setSidebar(id); setSidebarOpen(true); }}} className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${sidebar === id && sidebarOpen ? 'bg-brand-500/10 text-brand-400' : 'text-zinc-500 hover:text-white hover:bg-white/5'}`}><I width={16} height={16}/></button>
+          ))}
+        </div>
+
+        {/* Sidebar content */}
+        {sidebarOpen && (
+          <div className="w-72 lg:w-80 border-r border-surface-700 bg-surface-850 flex flex-col shrink-0 overflow-hidden">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-surface-700">
+              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">{sidebar === 'chat' ? 'Chat' : sidebar === 'files' ? 'Explorer' : 'Settings'}</span>
+              <Button size="icon" onClick={() => setSidebarOpen(false)} className="w-6 h-6"><Icons.x width={12} height={12}/></Button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {sidebar === 'chat' && <ChatPanel messages={messages} isGenerating={isGenerating} onSend={handleSend} files={files}/>}
+              {sidebar === 'files' && <FileExplorer files={files} activeFile={activeFile} setActiveFile={setActiveFile} setView={setMainView}/>}
+              {sidebar === 'settings' && <SettingsPanel config={config} setConfig={setConfig}/>}
+            </div>
+          </div>
+        )}
+
+        {/* Main content */}
+        <div className="flex-1 overflow-hidden">
+          {mainView === 'preview' ? <PreviewPanel html={previewHtml}/> : <CodeEditor files={files} activeFile={activeFile} onUpdateFile={handleUpdateFile}/>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// âââ App Root âââ
+function App() {
+  const [page, setPage] = useState('landing');
+  const [initialPrompt, setInitialPrompt] = useState('');
+
+  const handleStart = (prompt) => {
+    setInitialPrompt(prompt);
+    setPage('builder');
+  };
+
+  if (page === 'landing') return <LandingPage onStart={handleStart}/>;
+  return <BuilderPage initialPrompt={initialPrompt} onBack={() => setPage('landing')}/>;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

@@ -78,7 +78,8 @@ const Icons = {
 
 // âââ AI Providers âââ
 const PROVIDERS = {
-  gemini: { name: "Google Gemini", models: [{ id: "gemini-2.0-flash", name: "Gemini 2.0 Flash (Fast)" }, { id: "gemini-1.5-pro", name: "Gemini 1.5 Pro (Best)" }], default: "gemini-2.0-flash", keyUrl: "https://aistudio.google.com/apikey", free: "Free: 15 req/min, 1M tokens/day" },
+  openrouter: { name: "OpenRouter", models: [{ id: "qwen/qwen3-235b-a22b:free", name: "Qwen3 235B (Best Free)" }, { id: "deepseek/deepseek-r1-0528:free", name: "DeepSeek R1 (Reasoning)" }, { id: "mistralai/mistral-small-3.1-24b-instruct:free", name: "Mistral Small 3.1 (Fast)" }, { id: "meta-llama/llama-4-maverick:free", name: "Llama 4 Maverick (Free)" }], default: "qwen/qwen3-235b-a22b:free", keyUrl: "https://openrouter.ai/keys", free: "Free: 20 req/min, 200 req/day â no credit card needed" },
+  gemini: { name: "Google Gemini", models: [{ id: "gemini-2.0-flash", name: "Gemini 2.0 Flash (Fast)" }, { id: "gemini-1.5-pro", name: "Gemini 1.5 Pro (Best)" }], default: "gemini-2.0-flash", keyUrl: "https://aistudio.google.com/apikey", free: "Free tier available" },
   openai: { name: "OpenAI", models: [{ id: "gpt-4o", name: "GPT-4o (Best)" }, { id: "gpt-4o-mini", name: "GPT-4o Mini (Fast)" }], default: "gpt-4o-mini", keyUrl: "https://platform.openai.com/api-keys" },
   anthropic: { name: "Anthropic Claude", models: [{ id: "claude-sonnet-4-5-20250929", name: "Claude Sonnet 4.5" }, { id: "claude-haiku-4-5-20251001", name: "Claude Haiku 4.5 (Fast)" }], default: "claude-sonnet-4-5-20250929", keyUrl: "https://console.anthropic.com/" }
 };
@@ -124,9 +125,19 @@ async function callOpenAI(apiKey, model, system, prompt) {
   return data.choices?.[0]?.message?.content || "";
 }
 
+async function callOpenRouter(apiKey, model, system, prompt) {
+  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}`, "HTTP-Referer": window.location.href, "X-Title": "BuildShip" },
+    body: JSON.stringify({ model, messages: [{ role: "system", content: system }, { role: "user", content: prompt }], temperature: 0.7, max_tokens: 16000 })
+  });
+  if (!res.ok) throw new Error(`OpenRouter error ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || "";
+}
+
 async function callAnthropic(apiKey, model, system, prompt) {
   // Note: Anthropic API doesn't support CORS from browser. Use a proxy or server.
-  throw new Error("Anthropic API doesn't support browser calls (CORS). Use Gemini (free!) or OpenAI instead, or deploy with a backend.");
+  throw new Error("Anthropic API doesn't support browser calls (CORS). Use OpenRouter (free!) or Gemini instead, or deploy with a backend.");
 }
 
 function parseResponse(raw) {
@@ -135,29 +146,7 @@ function parseResponse(raw) {
     const parsed = JSON.parse(cleaned);
     return { files: parsed.files || [], explanation: parsed.explanation || "Done!" };
   } catch {
-    const match = raw.match(/<!DOCTYPE html>[\s\S]*<\/html>/i);
-    if (match) return { files: [{ path: "index.html", content: match[0], language: "html" }], explanation: "Generated!" };
-    throw new Error("Failed to parse AI response. Try again.");
-  }
-}
-
-async function generateApp(prompt, config, existingFiles) {
-  const { provider, apiKey, model } = config;
-  if (!apiKey) throw new Error(`Add your ${PROVIDERS[provider].name} API key in Settings first.`);
-  const prov = PROVIDERS[provider];
-  const mdl = model || prov.default;
-  const isIteration = existingFiles?.length > 0;
-  const sys = isIteration ? ITERATION_PROMPT(existingFiles) : SYSTEM_PROMPT;
-  let raw;
-  if (provider === 'gemini') raw = await callGemini(apiKey, mdl, sys, prompt);
-  else if (provider === 'openai') raw = await callOpenAI(apiKey, mdl, sys, prompt);
-  else raw = await callAnthropic(apiKey, mdl, sys, prompt);
-  return parseResponse(raw);
-}
-
-// âââ Components âââ
-function Button({ children, variant = "ghost", size = "md", className = "", ...props }) {
-  const base = "inline-flex items-center justify-center font-medium rounded-lg transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed gap-1.5 shrink-0";
+    const maation-200 disabled:opacity-40 disabled:cursor-not-allowed gap-1.5 shrink-0";
   const v = { primary: "bg-brand-500 hover:bg-brand-600 text-white", secondary: "bg-surface-800 hover:bg-surface-700 text-white border border-surface-700", ghost: "hover:bg-white/5 text-zinc-400 hover:text-white", danger: "bg-red-500/10 text-red-400" };
   const s = { sm: "px-2.5 py-1 text-xs", md: "px-3.5 py-1.5 text-sm", lg: "px-5 py-2.5 text-base", icon: "w-8 h-8 p-0" };
   return <button className={`${base} ${v[variant]||v.ghost} ${s[size]||s.md} ${className}`} {...props}>{children}</button>;
@@ -293,6 +282,23 @@ function PreviewPanel({ html }) {
   );
   return (
     <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-surface-700 beFile(activeFile, e.target.value)} onKeyDown={handleKeyDown} className="code-area w-full h-full bg-transparent text-zinc-300 text-[13px] leading-relaxed p-4 outline-none resize-none" spellCheck={false}/>
+      </div>
+    </div>
+  );
+}
+
+// âââ Preview Panel âââ
+function PreviewPanel({ html }) {
+  const [device, setDevice] = useState('desktop');
+  const [key, setKey] = useState(0);
+  const widths = { desktop: '100%', tablet: '768px', mobile: '375px' };
+  const openExternal = () => { const b = new Blob([html], { type: 'text/html' }); window.open(URL.createObjectURL(b), '_blank'); };
+  if (!html) return (
+    <div className="h-full flex items-center justify-center"><div className="text-center"><div className="w-20 h-20 rounded-2xl bg-surface-800 flex items-center justify-center mx-auto mb-4"><Icons.monitor width={36} height={36} className="text-zinc-700"/></div><h3 className="text-zinc-500 font-medium mb-1">No preview yet</h3><p className="text-zinc-600 text-sm max-w-xs">Describe an app in the chat and your preview will appear here.</p></div></div>
+  );
+  return (
+    <div className="flex flex-col h-full">
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-surface-700 bg-surface-850 shrink-0">
         <div className="flex items-center gap-1">
           <span className="text-xs text-zinc-500 mr-2">Preview</span>
@@ -354,23 +360,7 @@ function ChatPanel({ messages, isGenerating, onSend, files }) {
         <div className="px-3 pb-1.5 flex flex-wrap gap-1">{suggestions.map((s,i) => <button key={i} onClick={() => send(s)} className="px-2 py-0.5 text-[10px] rounded-full bg-surface-800 border border-surface-700 text-zinc-500 hover:border-brand-500/40 hover:text-brand-300 transition-all">{s}</button>)}</div>
       )}
       <div className="p-2.5 border-t border-surface-700">
-        <div className="flex items-end gap-1.5 bg-surface-800 rounded-xl border border-surface-700 focus-within:border-brand-500/40 p-1.5 transition-colors">
-          <textarea ref={taRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }}} placeholder={messages.length === 0 ? "Describe the app you want to build..." : "Describe changes..."} className="flex-1 bg-transparent text-white text-sm placeholder-zinc-600 resize-none outline-none py-1.5 px-2 min-h-[32px] max-h-[120px]" rows={1} disabled={isGenerating}/>
-          <Button variant="primary" size="icon" onClick={() => send()} disabled={!input.trim() || isGenerating} className="w-8 h-8">
-            {isGenerating ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full spinner"/> : <Icons.send width={14} height={14}/>}
-          </Button>
-        </div>
-        <p className="text-[9px] text-zinc-600 text-center mt-1">Enter to send Â· Shift+Enter for new line</p>
-      </div>
-    </div>
-  );
-}
-
-// âââ Builder Page âââ
-function BuilderPage({ initialPrompt, onBack }) {
-  const [messages, setMessages] = useState([]);
-  const [files, setFiles] = useState([]);
-  const [previewHtml, setPreviewHtml] = useState("");
+        <div className="flex items-end gap-1.5 bg-surface-800 rounded-xtate("");
   const [activeFile, setActiveFile] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [mainView, setMainView] = useState("preview");
@@ -454,6 +444,30 @@ function BuilderPage({ initialPrompt, onBack }) {
         {sidebarOpen && (
           <div className="w-72 lg:w-80 border-r border-surface-700 bg-surface-850 flex flex-col shrink-0 overflow-hidden">
             <div className="flex items-center justify-between px-3 py-2 border-b border-surface-700">
+              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">{sidebar === 'chat' ? 'Chat' : sidebar === 'files' ? 'Explorer' : 'Settings'}</span>
+              <Button size="icon" onClick={() => setSidebarOpen(false)} className="w-6 h-6"><Icons.x width={12} height={12}/></Button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {sidebar === 'chat' && <ChatPanel messages={messages} isGenerating={isGenerating} onSend={handleSend} files={files}/>}
+              {sidebar === 'files' && <FileExplorer files={files} activeFile={activeFile} setActiveFile={setActiveFile} setView={setMainView}/>}
+              {sidebar === 'settings' && <SettingsPanel config={config} setConfig={setConfig}/>}
+            </div>
+          </div>
+        )}
+
+        {/* Main content */}
+        <div className="flex-1 overflow-hidden">
+          {mainView === 'preview' ? <PreviewPanel html={previewHtml}/> : <CodeEditor files={files} activeFile={activeFile} onUpdateFile={handleUpdateFile}/>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// âââ App Root âââ
+function App() {
+  const [page, setPage] = useState('landing');
+  const [initialPrompt, setInitialPrompt] = use0">
               <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">{sidebar === 'chat' ? 'Chat' : sidebar === 'files' ? 'Explorer' : 'Settings'}</span>
               <Button size="icon" onClick={() => setSidebarOpen(false)} className="w-6 h-6"><Icons.x width={12} height={12}/></Button>
             </div>
